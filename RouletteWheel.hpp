@@ -2,6 +2,8 @@
 
 #include "classes/WheelRegion.hpp"
 #include <stevensMathLib.h>
+#include <cstdint>
+#include <type_traits>
 #include <vector>
 #include <unordered_map>
 #include <tuple>
@@ -314,13 +316,24 @@ private:
      * @param maxWeight Upper bound (exclusive)
      * @return Random weight value
      */
-    W generateRandomWeight(W maxWeight) const {
-        if constexpr (std::is_integral_v<W>) {
-            std::uniform_int_distribution<W> distribution(0, maxWeight - 1);
-            return distribution(sharedEngine());
-        } else {
-            std::uniform_real_distribution<W> distribution(0.0, static_cast<double>(maxWeight));
-            return distribution(sharedEngine());
+    W generateRandomWeight(W maxWeight) const
+    {
+        // stevensMathLib's portable ranges, not std:: distributions, so seeded spins match on every platform
+        if constexpr (std::is_integral_v<W>)
+        {
+            if (maxWeight <= W{0})
+            {
+                return W{0};
+            }
+            return static_cast<W>(stevensMathLib::randomBelow(static_cast<uint64_t>(maxWeight)));
+        }
+        else if constexpr (std::is_same_v<W, float>)
+        {
+            return stevensMathLib::randomFloat(0.0f, maxWeight);
+        }
+        else
+        {
+            return static_cast<W>(stevensMathLib::randomDouble(0.0, static_cast<double>(maxWeight)));
         }
     }
 
