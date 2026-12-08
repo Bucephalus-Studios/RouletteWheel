@@ -32,9 +32,9 @@ TEST_F(RouletteWheelTest, UnorderedMapConstructor) {
 
     EXPECT_FALSE(wheel.empty());
     EXPECT_EQ(wheel.size(), 3);
-    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("apple"), 30.0);
-    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("banana"), 20.0);
-    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("cherry"), 50.0);
+    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("apple"), 0.3);
+    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("banana"), 0.2);
+    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("cherry"), 0.5);
 }
 
 TEST_F(RouletteWheelTest, VectorOfTuplesConstructor) {
@@ -70,7 +70,7 @@ TEST_F(RouletteWheelTest, AddRegionCombinesWeights) {
     wheel.addRegion("item", 3);
 
     EXPECT_EQ(wheel.size(), 1);
-    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("item"), 100.0);
+    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("item"), 1.0);
 }
 
 TEST_F(RouletteWheelTest, AddRegionThrowsOnZeroWeight) {
@@ -141,7 +141,7 @@ TEST_F(RouletteWheelTest, SelectAndModifyWeightDecreasesWeight) {
     wheel.selectAndModifyWeight(-5);
 
     EXPECT_EQ(wheel.size(), 1);
-    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("item"), 100.0);
+    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("item"), 1.0);
 }
 
 TEST_F(RouletteWheelTest, SelectAndModifyWeightRemovesWhenZero) {
@@ -239,9 +239,9 @@ TEST_F(RouletteWheelTest, GetSelectionProbabilityCorrectCalculation) {
     wheel.addRegion("b", 25);
     wheel.addRegion("c", 50);
 
-    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("a"), 25.0);
-    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("b"), 25.0);
-    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("c"), 50.0);
+    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("a"), 0.25);
+    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("b"), 0.25);
+    EXPECT_DOUBLE_EQ(wheel.getSelectionProbability("c"), 0.5);
 }
 
 TEST_F(RouletteWheelTest, GetSelectionProbabilityNonExistent) {
@@ -268,9 +268,9 @@ TEST_F(RouletteWheelTest, FloatingPointWeights) {
     floatWheel.addRegion("b", 0.2);
     floatWheel.addRegion("c", 0.7);
 
-    EXPECT_NEAR(floatWheel.getSelectionProbability("a"), 10.0, 0.01);
-    EXPECT_NEAR(floatWheel.getSelectionProbability("b"), 20.0, 0.01);
-    EXPECT_NEAR(floatWheel.getSelectionProbability("c"), 70.0, 0.01);
+    EXPECT_NEAR(floatWheel.getSelectionProbability("a"), 0.1, 0.0001);
+    EXPECT_NEAR(floatWheel.getSelectionProbability("b"), 0.2, 0.0001);
+    EXPECT_NEAR(floatWheel.getSelectionProbability("c"), 0.7, 0.0001);
 }
 
 TEST_F(RouletteWheelTest, IntegerWeights) {
@@ -279,9 +279,9 @@ TEST_F(RouletteWheelTest, IntegerWeights) {
     intWheel.addRegion(2, 2);
     intWheel.addRegion(3, 7);
 
-    EXPECT_DOUBLE_EQ(intWheel.getSelectionProbability(1), 10.0);
-    EXPECT_DOUBLE_EQ(intWheel.getSelectionProbability(2), 20.0);
-    EXPECT_DOUBLE_EQ(intWheel.getSelectionProbability(3), 70.0);
+    EXPECT_DOUBLE_EQ(intWheel.getSelectionProbability(1), 0.1);
+    EXPECT_DOUBLE_EQ(intWheel.getSelectionProbability(2), 0.2);
+    EXPECT_DOUBLE_EQ(intWheel.getSelectionProbability(3), 0.7);
 }
 
 TEST_F(RouletteWheelTest, LargeNumberOfElements) {
@@ -292,7 +292,7 @@ TEST_F(RouletteWheelTest, LargeNumberOfElements) {
     }
 
     EXPECT_EQ(largeWheel.size(), 1000);
-    EXPECT_NEAR(largeWheel.getSelectionProbability(0), 0.1, 0.01);
+    EXPECT_NEAR(largeWheel.getSelectionProbability(0), 0.001, 0.000001);
 
     // Verify selection works
     int result = largeWheel.select();
@@ -326,19 +326,23 @@ TEST_F(RouletteWheelTest, SeedRandomProducesDifferentResults) {
 }
 
 TEST_F(RouletteWheelTest, SeedRandomProducesConsistentResults) {
-    RouletteWheel<int, int> wheel1;
-    RouletteWheel<int, int> wheel2;
-
-    wheel1.seedRandom(42);
-    wheel2.seedRandom(42);
-
+    RouletteWheel<int, int> wheel;
     for (int i = 0; i < 10; ++i) {
-        wheel1.addRegion(i, 1);
-        wheel2.addRegion(i, 1);
+        wheel.addRegion(i, 1);
     }
 
-    // With same seed, we expect same sequence
+    // All wheels on a thread share one engine, so reseeding replays the same sequence of selections
+    wheel.seedRandom(42);
+    std::vector<int> firstRun;
     for (int i = 0; i < 100; ++i) {
-        EXPECT_EQ(wheel1.select(), wheel2.select());
+        firstRun.push_back(wheel.select());
     }
+
+    wheel.seedRandom(42);
+    std::vector<int> secondRun;
+    for (int i = 0; i < 100; ++i) {
+        secondRun.push_back(wheel.select());
+    }
+
+    EXPECT_EQ(firstRun, secondRun);
 }
